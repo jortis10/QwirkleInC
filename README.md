@@ -21,6 +21,66 @@ Pour installer le paquet de développement de la SDL2.0 sous linux,il faut écri
 	     - apt-get install libsdl2-dev 
 et pour avoir la librairie SDL_TTF:
 	     - sudo apt-get install libsdl2-ttf-dev
+
+## Compilation et lancement rapide (Linux)
+
+Dans le dossier `Qwirkle`, vous pouvez compiler via CMake :
+
+```
+cmake -S . -B build
+cmake --build build
+```
+
+Puis lancer le jeu :
+
+```
+./build/qwirkle
+```
+
+### Options utiles
+
+* `--players N` : démarre une partie avec `N` joueurs (de 2 à 4).
+* `--tests` : exécute les tests unitaires (si l'exécutable a été compilé avec `ENABLE_TESTS`).
+
+Exemple :
+
+```
+./build/qwirkle --players 3
+```
+
+## Installation et lancement (Windows)
+
+Deux options simples :
+
+### Option A — MSYS2 (recommandé)
+
+1. Installer MSYS2 : https://www.msys2.org/
+2. Ouvrir **MSYS2 MINGW64** puis installer les dépendances :
+
+```
+pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake \
+mingw-w64-x86_64-SDL2 mingw-w64-x86_64-SDL2_ttf
+```
+
+3. Depuis le dossier `Qwirkle`, compiler :
+
+```
+cmake -S . -B build -G "MinGW Makefiles"
+cmake --build build
+```
+
+4. Lancer le jeu :
+
+```
+./build/qwirkle.exe
+```
+
+### Option B — Code::Blocks (projet fourni)
+
+1. Installer Code::Blocks + MinGW.
+2. Ouvrir `Qwirkle/Qwirkle.cbp`.
+3. Vérifier que `SDL2.dll` et `SDL2_ttf.dll` sont bien dans le même dossier que l'exécutable.
+4. Build & Run.
 	     
 Pour pouvoir compiler le projet avec les tests unitaires, il est nécessaire d'avoir la librairie cmoka
 Entrer les commandes suivante dans un dossier que l'on pourra supprimer par la suite :
@@ -31,5 +91,10 @@ Entrer les commandes suivante dans un dossier que l'on pourra supprimer par la s
          - sudo make install
          - sudo ldconfig
 
+Pour compiler l'exécutable avec les tests unitaires :
 
+```
+cmake -S . -B build -DENABLE_TESTS=ON
+cmake --build build
+```
 

@@ -30,6 +30,10 @@
 */
 Partie *CommencerPartie(int nbjoueurs)
 {
+    if (nbjoueurs < 2 || nbjoueurs > NBJOUEURSMAX)
+    {
+        return NULL;
+    }
     Partie *p=creationPartie(nbjoueurs);
 
     char nomdujoueur[10] ="Joueur ";

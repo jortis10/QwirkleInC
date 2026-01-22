@@ -28,8 +28,14 @@
 */
 SDL_Window * init_window()
 {
-    affichage_init(SDL_INIT_VIDEO | SDL_INIT_EVENTS); //! Initialise la SDL2
-    initialisation_TTF(); //! Initialise l'écriture du texte
+    if (affichage_init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != EXIT_SUCCESS)
+    {
+        return NULL;
+    }
+    if (initialisation_TTF() != EXIT_SUCCESS)
+    {
+        return NULL;
+    }
 
 
     return createWindow("Qwirkle game",SDL_WINDOWPOS_CENTERED,0,WIDTH,HEIGHT,SDL_WINDOW_SHOWN);
@@ -47,6 +53,10 @@ SDL_Window * init_window()
 SDL_Renderer * init_renderer(SDL_Window* window)
 {
     SDL_Renderer * renderer = createRenderer(window,-1,SDL_RENDERER_ACCELERATED);
+    if (renderer == NULL)
+    {
+        return NULL;
+    }
     splashscreen(renderer); //! affiche l'écran d'accueil pendant 2 secondes
     affichageEcran(renderer,"res/main.bmp"); //! affiche l'écran du jeu
 
@@ -64,144 +74,144 @@ SDL_Renderer * init_renderer(SDL_Window* window)
 
 void action_joueur(Partie *partie, SDL_Renderer * renderer,Input *input)
 {
-    int xoffset=0,yoffset=0;
-    int boutonpassertourdispo=0;
-    int findepartie=0;
-    SDL_Rect textsheet=createFraming(250,24,915,50);
-    SDL_Color black= {0,0,0};
-
-    /*! mettre à jour les scores de joueurs affiche_points() rafraichir à chaque fois (attention à ne pas réécrire par dessus + affiche_sac()*/
-    //affichageScore(renderer,partie);
-    affichageScore_demo(renderer,partie);
-    affichage_sac(renderer,partie);
-
-    /*! affichage de la flêche à côté du joueur courant*/
-    //affichageJoueurCourant(renderer,partie);
-    affichageJoueurCourant_demo(renderer,partie);
-    /*! affichage du message "C'est au tour de ..."*/
-    char * message=(char*)malloc(50*sizeof(char));
-    strcpy(message,"C'est au tour de ");
-    strcat(message,getJoueurCourant(partie)->nom);
-    strcat(message," de jouer");
-    affichage_message(renderer,black,&textsheet,message);
-    /*! affichage des fleches de deplacement du plateau */
-    affichage_fleches_plateau(renderer);
-
-    /*! Maj du plateau */
-    affiche_plateau_17x17(renderer,partie,0,0,SDL_FALSE);
-
-    /*! affiche_main(getJoueurCourant(p));*/
-    affiche_main_joueur_courant(renderer,partie);
-
-    /*! mise a jour de l'affichage des boutons pour piocher tuiles, poser tuiles ou passer son tour */
-    affiche_poser(renderer);
-    if(partie->nbTuilesSac!=0)
+    while (SDL_TRUE)
     {
-        affiche_piocher(renderer);
-    }
-    else
-    {
-        affiche_passer_son_tour(renderer);
-        boutonpassertourdispo=1;
-    }
-    /*!Début de la boucle de gestion des Evenements*/
-    SDL_bool choixAction = SDL_FALSE;
-    while(!choixAction)
-    {
-        /*! récupère informations de l'état des périphériques */
-        updateEvent(input);
+        int xoffset=0,yoffset=0;
+        int boutonpassertourdispo=0;
+        int findepartie=0;
+        SDL_Rect textsheet=createFraming(250,24,915,50);
+        SDL_Color black= {0,0,0};
 
+        /*! mettre à jour les scores de joueurs affiche_points() rafraichir à chaque fois (attention à ne pas réécrire par dessus + affiche_sac()*/
+        //affichageScore(renderer,partie);
+        affichageScore_demo(renderer,partie);
+        affichage_sac(renderer,partie);
 
-        /*! Action si on souhaite quitter le programme en appuyant sur la croix ou échap*/
-        if(input->key[SDL_SCANCODE_ESCAPE]==SDL_TRUE || input->quit==SDL_TRUE)
+        /*! affichage de la flêche à côté du joueur courant*/
+        //affichageJoueurCourant(renderer,partie);
+        affichageJoueurCourant_demo(renderer,partie);
+        /*! affichage du message "C'est au tour de ..."*/
+        char message[64];
+        snprintf(message, sizeof(message), "C'est au tour de %s de jouer", getJoueurCourant(partie)->nom);
+        affichage_message(renderer,black,&textsheet,message);
+        affichage_aide_controles(renderer);
+        /*! affichage des fleches de deplacement du plateau */
+        affichage_fleches_plateau(renderer);
+
+        /*! Maj du plateau */
+        affiche_plateau_17x17(renderer,partie,0,0,SDL_FALSE);
+
+        /*! affiche_main(getJoueurCourant(p));*/
+        affiche_main_joueur_courant(renderer,partie);
+
+        /*! mise a jour de l'affichage des boutons pour piocher tuiles, poser tuiles ou passer son tour */
+        affiche_poser(renderer);
+        if(partie->nbTuilesSac!=0)
         {
-            input->key[SDL_SCANCODE_ESCAPE]=SDL_FALSE;
-            input->quit=SDL_FALSE;
-            return;   /*! On sort de la boucle action_joueur et on libère la mémoire avant de quitter le programme */
+            affiche_piocher(renderer);
         }
-
-
-
-        /*! Action si l'utilisateur clique sur le bouton poser_tuile situé en (1155,505) de taille(100,60)*/
-
-        if(input->mouse[SDL_BUTTON_LEFT]&&input->x>1155&&input->x<1155+100&&input->y>505&&input->y<505+60)
+        else
         {
-            input->mouse[SDL_BUTTON_LEFT]=SDL_FALSE;
-            choixAction = SDL_TRUE;
-
-            action_poser_tuiles(partie, renderer,input,&xoffset,&yoffset);
+            affiche_passer_son_tour(renderer);
+            boutonpassertourdispo=1;
         }
-
-
-        /*! Action si l'utilisateur clique sur le bouton piocher_tuile ou passer_son_tour situé en (1155,595) de taille(100,60)*/
-
-        if(input->mouse[SDL_BUTTON_LEFT]&&input->x>1155&&input->x<1155+100&&input->y>595&&input->y<595+60)
+        /*!Début de la boucle de gestion des Evenements*/
+        SDL_bool choixAction = SDL_FALSE;
+        while(!choixAction)
         {
-            input->mouse[SDL_BUTTON_LEFT]=SDL_FALSE;
-            choixAction = SDL_TRUE;
-            if(boutonpassertourdispo)
-            {
-                input->nbpassesontour++;
+            /*! récupère informations de l'état des périphériques */
+            updateEvent(input);
 
-            }
-            else
+
+            /*! Action si on souhaite quitter le programme en appuyant sur la croix ou échap*/
+            if(input->key[SDL_SCANCODE_ESCAPE]==SDL_TRUE || input->quit==SDL_TRUE)
             {
-                action_piocher_tuiles(partie,renderer,input,&xoffset,&yoffset);
+                input->key[SDL_SCANCODE_ESCAPE]=SDL_FALSE;
+                input->quit=SDL_FALSE;
+                return;   /*! On sort de la boucle action_joueur et on libère la mémoire avant de quitter le programme */
             }
 
 
+
+            /*! Action si l'utilisateur clique sur le bouton poser_tuile situé en (1155,505) de taille(100,60)*/
+
+            if(input->mouse[SDL_BUTTON_LEFT]&&input->x>1155&&input->x<1155+100&&input->y>505&&input->y<505+60)
+            {
+                input->mouse[SDL_BUTTON_LEFT]=SDL_FALSE;
+                choixAction = SDL_TRUE;
+
+                action_poser_tuiles(partie, renderer,input,&xoffset,&yoffset);
+            }
+
+
+            /*! Action si l'utilisateur clique sur le bouton piocher_tuile ou passer_son_tour situé en (1155,595) de taille(100,60)*/
+
+            if(input->mouse[SDL_BUTTON_LEFT]&&input->x>1155&&input->x<1155+100&&input->y>595&&input->y<595+60)
+            {
+                input->mouse[SDL_BUTTON_LEFT]=SDL_FALSE;
+                choixAction = SDL_TRUE;
+                if(boutonpassertourdispo)
+                {
+                    input->nbpassesontour++;
+
+                }
+                else
+                {
+                    action_piocher_tuiles(partie,renderer,input,&xoffset,&yoffset);
+                }
+
+
+            }
+            /*! GESTION DES FLECHES DE REDIMENSIONNEMENT DU PLATEAU*/
+            arrows_rezising_plateau(partie,renderer,input,&xoffset,&yoffset);
+
+
         }
-        /*! GESTION DES FLECHES DE REDIMENSIONNEMENT DU PLATEAU*/
-        arrows_rezising_plateau(partie,renderer,input,&xoffset,&yoffset);
+        /*! Si le plateau à été décalé, effacage du plateau de jeu*/
+        if(xoffset!=0||yoffset!=0)
+        {
+            affiche_plateau_17x17(renderer,partie,xoffset,yoffset,SDL_TRUE);
+        }
+
+        /*! Vérification si le joueur est sorti de la routine action via le bouton RETOUR CHOIX ACTION (n'a donc pas fini son tour) */
+
+        if(input->retouraction==SDL_TRUE)
+        {
+            input->retouraction=SDL_FALSE;
+            continue;
 
 
-    }
-    /*! Si le plateau à été décalé, effacage du plateau de jeu*/
-    if(xoffset!=0||yoffset!=0)
-    {
-        affiche_plateau_17x17(renderer,partie,xoffset,yoffset,SDL_TRUE);
-    }
+        }
+        /*! Si le joueur a fini son tour :  */
+        /*! Verifier si le joueur a encore des tuiles, sinon fin de partie */
 
-    /*! Vérification si le joueur est sorti de la routine action via le bouton RETOUR CHOIX ACTION (n'a donc pas fini son tour) */
-
-    if(input->retouraction==SDL_TRUE)
-    {
-        input->retouraction=SDL_FALSE;
-        action_joueur(partie,renderer,input);
-        return;
-
-
-    }
-    /*! Si le joueur a fini son tour :  */
-    /*! Verifier si le joueur a encore des tuiles, sinon fin de partie */
-
-    int vide = 0;
-    for(int i=0; i<6; i++)
-    {
-        if(getJoueurCourant(partie)->tuilesJoueur[i] == NULL)
-            vide++;
-    }
-    if(vide == 6)
-    {
-        getJoueurCourant(partie)->points += 6;
-        findepartie=1;
-    }
-    /*! si tous les joueurs ont passer leur tour : fin de partie*/
-    if(input->nbpassesontour==partie->NbJoueurs)
-    {
-        findepartie=1;
-    }
+        int vide = 0;
+        for(int i=0; i<6; i++)
+        {
+            if(getJoueurCourant(partie)->tuilesJoueur[i] == NULL)
+                vide++;
+        }
+        if(vide == 6)
+        {
+            getJoueurCourant(partie)->points += 6;
+            findepartie=1;
+        }
+        /*! si tous les joueurs ont passer leur tour : fin de partie*/
+        if(input->nbpassesontour==partie->NbJoueurs)
+        {
+            findepartie=1;
+        }
 
 
 
-    if(findepartie)
-    {
+        if(findepartie)
+        {
 
-        /*! Affichage de fin de partie*/
-        fin_partie(partie,renderer);
-    }
-    else
-    {
+            /*! Affichage de fin de partie*/
+            fin_partie(partie,renderer);
+            return;
+        }
+
         affichageFinTour(renderer,partie);
         while(!input->mouse[SDL_BUTTON_LEFT])
         {
@@ -210,7 +220,6 @@ void action_joueur(Partie *partie, SDL_Renderer * renderer,Input *input)
         input->mouse[SDL_BUTTON_LEFT]=SDL_FALSE;
         affichageEcran(renderer,"res/main.bmp");
         joueurSuivant(partie);
-        action_joueur(partie,renderer,input);
     }
 
 }
@@ -731,6 +740,7 @@ void action_quitter_partie(Partie *partie, SDL_Window *window, SDL_Renderer *ren
 
 
     /*! Tout les free*/
+    destroyImageCache();
     TTF_Quit();
     if(NULL != renderer)
         SDL_DestroyRenderer(renderer);

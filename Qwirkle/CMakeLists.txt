@@ -3,6 +3,8 @@ cmake_minimum_required(VERSION 3.5)
 
 project(quirkle)
 
+option(ENABLE_TESTS "Build with unit tests (cmocka)" OFF)
+
 set(SRC
 main.c
 Modele/gestionSac.c
@@ -29,6 +31,17 @@ Vue/affichage_sdl.h
 Controleur/controleur.h 
 Controleur/respectRegles.h)
 
+if(ENABLE_TESTS)
+    list(APPEND SRC
+        Modele/test_gestionSac.c
+        Modele/test_joueur.c
+        Modele/test_partie.c
+        Modele/test_plateau.c
+        Modele/test_regle.c
+        Modele/test_score.c
+        Modele/test_tuile.c)
+    list(APPEND HEADER Modele/test.h)
+endif()
 
 add_executable(qwirkle ${SRC} ${HEADER})
 
@@ -39,6 +52,14 @@ if(SDL2_FOUND)
     target_link_libraries(qwirkle ${SDL2_LIBRARY})
 else()
     message(FATAL_ERROR "libSDL2 not found")
+endif()
+
+if(ENABLE_TESTS)
+    target_compile_definitions(qwirkle PRIVATE ENABLE_TESTS)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(CMOCKA REQUIRED cmocka)
+    target_include_directories(qwirkle PUBLIC ${CMOCKA_INCLUDE_DIRS})
+    target_link_libraries(qwirkle ${CMOCKA_LIBRARIES})
 endif()
 
 #find_package(SDL2_ttf REQUIRED)
