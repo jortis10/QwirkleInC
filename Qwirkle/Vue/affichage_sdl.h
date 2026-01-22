@@ -30,7 +30,8 @@ int affichage_init(int flag);
 SDL_Window* createWindow(char* titre, int flag1, int flag2,int hauteur,int largeur,int flag3);
 SDL_Renderer* createRenderer(SDL_Window* window,int index,int flag);
 void affichage_pause(int delay);
-SDL_Texture* loadImage(SDL_Renderer* renderer,char* image);
+SDL_Texture* loadImage(SDL_Renderer* renderer,const char* image);
+void destroyImageCache(void);
 SDL_Texture* loadTuilefromData(Tuile * t,int x,int y,int taille, SDL_Renderer* renderer);
 void splashscreen(SDL_Renderer *renderer);
 int initialisation_TTF(void);
@@ -78,6 +79,7 @@ void affiche_Tisok_message(SDL_Renderer *renderer,int i,SDL_bool showmessage);
 void affichage_trackingerror(SDL_Renderer *renderer,SDL_bool iswordokaligned,SDL_bool showmessage);
 void affichage_message(SDL_Renderer *renderer,SDL_Color couleur,SDL_Rect *background,char* message);
 void supprime_zonemessage(SDL_Renderer *renderer,SDL_Rect *background);
+void affichage_aide_controles(SDL_Renderer *renderer);
 
 
 #endif // AFFICHAGE_GRAPHIQUE_H

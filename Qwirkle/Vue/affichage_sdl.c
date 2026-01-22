@@ -15,6 +15,55 @@
 #include <string.h>
 #include "affichage_sdl.h"
 
+#define UI_FONT_PATH "res/arial.ttf"
+#define MAX_IMAGE_CACHE 256
+
+typedef struct
+{
+    char path[128];
+    SDL_Texture *texture;
+} ImageCacheEntry;
+
+static ImageCacheEntry imageCache[MAX_IMAGE_CACHE];
+static int imageCacheCount = 0;
+
+static SDL_Texture *find_cached_texture(const char *image)
+{
+    for(int i=0; i<imageCacheCount; i++)
+    {
+        if(strcmp(imageCache[i].path, image) == 0)
+        {
+            return imageCache[i].texture;
+        }
+    }
+    return NULL;
+}
+
+static void draw_panel(SDL_Renderer *renderer, SDL_Rect rect, SDL_Color fond, SDL_Color contour)
+{
+    SDL_SetRenderDrawColor(renderer, fond.r, fond.g, fond.b, SDL_ALPHA_OPAQUE);
+    SDL_RenderFillRect(renderer, &rect);
+    SDL_SetRenderDrawColor(renderer, contour.r, contour.g, contour.b, SDL_ALPHA_OPAQUE);
+    SDL_RenderDrawRect(renderer, &rect);
+}
+
+static void draw_text_line(SDL_Renderer *renderer, const char *texte, int taille, SDL_Color couleur, SDL_Rect rect)
+{
+    TTF_Font *police=NULL;
+    SDL_Texture *textureTexte=NULL;
+
+    police=setPolice(UI_FONT_PATH,taille);
+    writeThis(renderer,textureTexte,police,texte,couleur,&rect);
+    TTF_CloseFont(police);
+    SDL_DestroyTexture(textureTexte);
+}
+
+static void draw_panel_title(SDL_Renderer *renderer, const char *texte, SDL_Rect rect)
+{
+    SDL_Color couleurTitre= {20,20,20};
+    draw_text_line(renderer, texte, 14, couleurTitre, rect);
+}
+
 
 /**
 * \fn int affichage_init(int flag)
@@ -161,9 +210,28 @@ SDL_Texture* createTexture(SDL_Renderer* renderer,SDL_Surface* surface)
 */
 
 
-SDL_Texture* loadImage(SDL_Renderer* renderer,char* image)
+SDL_Texture* loadImage(SDL_Renderer* renderer,const char* image)
 {
+    SDL_Texture* cached = NULL;
     SDL_Surface* surface_img = NULL;
+    SDL_Texture* texture = NULL;
+
+    if(renderer == NULL || image == NULL)
+    {
+        return NULL;
+    }
+
+    cached = find_cached_texture(image);
+    if(cached != NULL)
+    {
+        return cached;
+    }
+
+    if(imageCacheCount >= MAX_IMAGE_CACHE)
+    {
+        fprintf(stderr, "Cache d'images plein: %s\n", image);
+        return NULL;
+    }
     surface_img = SDL_LoadBMP(image);
 
     if(NULL == surface_img)
@@ -173,13 +241,30 @@ SDL_Texture* loadImage(SDL_Renderer* renderer,char* image)
         SDL_FreeSurface(surface_img);
         return NULL;
     }
-    SDL_Texture* texture =createTexture(renderer,surface_img);
+    texture =createTexture(renderer,surface_img);
 
     if(NULL!=texture)
     {
         SDL_Log("Load %s : Success\n",image);
     }
+    snprintf(imageCache[imageCacheCount].path, sizeof(imageCache[imageCacheCount].path), "%s", image);
+    imageCache[imageCacheCount].texture = texture;
+    imageCacheCount++;
     return texture;
+}
+
+void destroyImageCache(void)
+{
+    for(int i=0; i<imageCacheCount; i++)
+    {
+        if(imageCache[i].texture != NULL)
+        {
+            SDL_DestroyTexture(imageCache[i].texture);
+            imageCache[i].texture = NULL;
+        }
+        imageCache[i].path[0]='\0';
+    }
+    imageCacheCount = 0;
 }
 
 
@@ -219,7 +304,6 @@ void affichageEcran(SDL_Renderer* renderer,char* imagedefond)
     SDL_Texture* texture_main = loadImage(renderer,imagedefond);
     SDL_RenderCopy(renderer,texture_main,NULL,NULL);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture_main);
 
 
 }
@@ -258,8 +342,6 @@ void splashscreen(SDL_Renderer *renderer)
 
     affichage_pause(2000);
 
-    SDL_DestroyTexture(texture);
-    SDL_DestroyTexture(bottom_splash_texture);
 }
 
 
@@ -345,7 +427,7 @@ void affichageScore(SDL_Renderer* renderer,Partie *p)
     SDL_Rect scoresheet;
     SDL_Rect background;
 
-    police=setPolice("C:/Users/Thiba/Desktop/Qwirkle/fonts/Arial.ttf",15);
+    police=setPolice(UI_FONT_PATH,15);
 
     SDL_SetRenderDrawColor(renderer,255,255,255,SDL_ALPHA_OPAQUE);
     background=createFraming(200,250,910,130);
@@ -375,29 +457,25 @@ void affichageScore(SDL_Renderer* renderer,Partie *p)
 void affichageScore_demo(SDL_Renderer* renderer,Partie *p)
 {
     int i,posy;
-    TTF_Font *police=NULL;
-    SDL_Color couleurNoire= {0,0,0};
-    SDL_Texture *textureTexte=NULL;
     char score[200]="";
     SDL_Rect scoresheet;
-    SDL_Rect background;
+    SDL_Rect background=createFraming(250,250,910,130);
+    SDL_Color couleurFond= {245,245,245};
+    SDL_Color couleurContour= {210,210,210};
+    SDL_Color couleurTexte= {30,30,30};
 
-    police=setPolice("fonts/Arial.ttf",17);
-
-    SDL_SetRenderDrawColor(renderer,255,255,255,SDL_ALPHA_OPAQUE);
-    background=createFraming(250,250,910,130);
-    SDL_RenderFillRect(renderer,&background);
+    draw_panel(renderer, background, couleurFond, couleurContour);
+    scoresheet= createFraming(200,20,920,136);
+    draw_panel_title(renderer, "Scores", scoresheet);
 
     for(i=0; i<p->NbJoueurs; i++)
     {
-        sprintf(score,"Score du joueur %d est :  %d",i+1,p->joueurs[i]->points);
-        posy=140+(i*57);
-        scoresheet= createFraming(180,28,910,posy);
-        writeThis(renderer,textureTexte,police,score,couleurNoire,&scoresheet);
+        sprintf(score,"Joueur %d  -  %d pts",i+1,p->joueurs[i]->points);
+        posy=162+(i*44);
+        scoresheet= createFraming(200,22,920,posy);
+        draw_text_line(renderer, score, 13, couleurTexte, scoresheet);
     }
     SDL_RenderPresent(renderer);
-    TTF_CloseFont(police);
-    SDL_DestroyTexture(textureTexte);
 
 }
 /**
@@ -413,7 +491,7 @@ void affichage_message(SDL_Renderer *renderer,SDL_Color couleur,SDL_Rect *backgr
     TTF_Font *police=NULL;
     SDL_Texture *textureTexte=NULL;
 
-    police=setPolice("fonts/Arial.ttf",13);
+    police=setPolice(UI_FONT_PATH,13);
 
     SDL_SetRenderDrawColor(renderer,255,255,255,SDL_ALPHA_OPAQUE);
     SDL_RenderFillRect(renderer,background);
@@ -442,6 +520,46 @@ void supprime_zonemessage(SDL_Renderer *renderer,SDL_Rect *background)
     SDL_RenderPresent(renderer);
 
 
+}
+
+/**
+* \fn void affichage_aide_controles(SDL_Renderer *renderer)
+* \brief Affiche un panneau d'aide avec les contrôles et le rappel des règles
+* \param[in] SDL_Renderer *renderer
+* \param[out] none
+*/
+
+void affichage_aide_controles(SDL_Renderer *renderer)
+{
+    SDL_Rect background=createFraming(250,200,910,420);
+    SDL_Color couleurFond= {245,245,245};
+    SDL_Color couleurContour= {210,210,210};
+    SDL_Color couleurTitre= {20,20,20};
+    SDL_Color couleurTexte= {50,50,50};
+
+    const char *lignes[] =
+    {
+        "Aide & contrôles",
+        "Clique sur une tuile pour la selectionner.",
+        "Poser : bouton Poser tuile.",
+        "Echanger : bouton Piocher tuile.",
+        "Passer : bouton Passer son tour (sac vide).",
+        "Rappel : une ligne = meme couleur OU meme forme.",
+        "Pas de doublons. Bonus +6 si Qwirkle."
+    };
+
+    draw_panel(renderer, background, couleurFond, couleurContour);
+
+    SDL_Rect ligneRect=createFraming(230,20,920,430);
+    draw_text_line(renderer, lignes[0], 13, couleurTitre, ligneRect);
+
+    for(int i=1; i<7; i++)
+    {
+        ligneRect.y=430+(i*22);
+        draw_text_line(renderer, lignes[i], 12, couleurTexte, ligneRect);
+    }
+
+    SDL_RenderPresent(renderer);
 }
 
 
@@ -584,13 +702,12 @@ void affichage_sac(SDL_Renderer *renderer,Partie *p)
     SDL_RenderCopy(renderer,textureSac,NULL,&sacrect);
     SDL_RenderPresent(renderer);
     char sac[200]="";
-    police=setPolice("fonts/Arial.ttf",12);
+    police=setPolice(UI_FONT_PATH,12);
     sprintf(sac,"%d tuiles restantes",p->nbTuilesSac);
     SDL_Rect sacsheet= createFraming(135,22,1030,800);
     writeThis(renderer,textureSac,police,sac,noir,&sacsheet);
     SDL_RenderPresent(renderer);
     TTF_CloseFont(police);
-    SDL_DestroyTexture(textureSac);
 
 }
 
@@ -690,7 +807,6 @@ SDL_Texture* loadTuilefromData(Tuile * t,int x,int y,int taille, SDL_Renderer* r
     SDL_Rect carre = {x,y,taille,taille};
     SDL_Texture * matexturetuile = loadImage(renderer,nomdufichier);
     SDL_RenderCopy(renderer,matexturetuile,NULL,&carre);
-    SDL_DestroyTexture(matexturetuile);
     return matexturetuile;
 }
 
@@ -730,13 +846,11 @@ void affiche_plateau_17x17(SDL_Renderer *renderer,Partie *partie,int xoff,int yo
             if((partie->plateau->tuiles[91+i+xoff][91+j+yoff] != NULL) && !(clearTiles))
             {
                 SDL_Texture* maTextureTuile =loadTuilefromData(partie->plateau->tuiles[91+i+xoff][91+j+yoff],20+50*i,20+50*j,50,renderer); //! charge la texture de la tuile eventuellement décallée
-                SDL_DestroyTexture(maTextureTuile);
             }
             if((partie->plateau->tuiles[91+i+xoff][91+j+yoff] != NULL) && clearTiles)
             {
                 SDL_Texture* maTextureTuile =loadTuilefromData(NULL,20+50*i,20+50*j,50,renderer); //! charge la texture de la tuile vide
 
-                SDL_DestroyTexture(maTextureTuile);
             }
         }
     }
@@ -788,7 +902,6 @@ void affiche_tuiles_provisoires_17x17(SDL_Renderer *renderer,Partie *partie,int 
                     j=getJoueurCourant(partie)->tuilesJoueur[k]->y-92-yoff;
 
                     SDL_Texture* maTextureTuile =loadTuilefromData(getJoueurCourant(partie)->tuilesJoueur[k],20+5+50*i,20+5+50*j,40,renderer); //! charge la texture de la tuile eventuellement décallée et plus petite pour accentuer le coté provisoire
-                    SDL_DestroyTexture(maTextureTuile);
                 }
             }
         }
@@ -803,7 +916,6 @@ void affiche_tuiles_provisoires_17x17(SDL_Renderer *renderer,Partie *partie,int 
                     j=getJoueurCourant(partie)->tuilesJoueur[k]->y-92-yoff;
 
                     SDL_Texture* maTextureTuile =loadTuilefromData(NULL,20+50*i,20+50*j,50,renderer); //! charge la texture de la tuile vide afin d'effacer le contenu de la case
-                    SDL_DestroyTexture(maTextureTuile);
                 }
             }
         }
@@ -838,7 +950,6 @@ void affiche_main_joueur_courant(SDL_Renderer *renderer,Partie *partie)
     {
         SDL_Texture* maTextureTuile =loadTuilefromData(getJoueurCourant(partie)->tuilesJoueur[i],140+100*i,910,100,renderer); //! coin haut gauche
         SDL_RenderPresent(renderer); //! actualise le render
-        SDL_DestroyTexture(maTextureTuile);
     }
 }
 
@@ -860,13 +971,12 @@ void affiche_bouton_OK(SDL_Renderer *renderer)
     SDL_RenderCopy(renderer,textureOK,NULL,&okrect);
     SDL_RenderPresent(renderer);
     char ok[200]="";
-    police=setPolice("fonts/Arial.ttf",12);
+    police=setPolice(UI_FONT_PATH,12);
     sprintf(ok,"OK");
     SDL_Rect oksheet= createFraming(25,25,1085,455);
     writeThis(renderer,textureOK,police,ok,noir,&oksheet);
     SDL_RenderPresent(renderer);
     TTF_CloseFont(police);
-    SDL_DestroyTexture(textureOK);
 }
 
 
@@ -884,7 +994,6 @@ void supprime_bouton_OK(SDL_Renderer *renderer)
     SDL_Rect okrect=createFraming(100,60,1050,435);
     SDL_RenderCopy(renderer,textureOK,NULL,&okrect);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(textureOK);
 }
 
 
@@ -902,7 +1011,6 @@ void affiche_bouton_fin_du_tour(SDL_Renderer *renderer)
     SDL_Rect okrect=createFraming(100,60,1050,435);
     SDL_RenderCopy(renderer,textureOK,NULL,&okrect);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(textureOK);
 }
 
 
@@ -920,7 +1028,6 @@ void supprime_bouton_fin_du_tour(SDL_Renderer *renderer)
     SDL_Rect okrect=createFraming(100,60,1050,435);
     SDL_RenderCopy(renderer,textureOK,NULL,&okrect);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(textureOK);
 }
 
 
@@ -938,7 +1045,6 @@ void affiche_poser(SDL_Renderer *renderer)
     SDL_Texture *texture=loadImage(renderer,"res/poser.bmp");
     SDL_RenderCopy(renderer,texture,NULL,&framingImage);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 }
 
 
@@ -957,7 +1063,6 @@ void affiche_bouton_retour(SDL_Renderer *renderer)
     SDL_Texture *texture=loadImage(renderer,"res/retour.bmp");
     SDL_RenderCopy(renderer,texture,NULL,&framingImage);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 }
 
 
@@ -976,7 +1081,6 @@ void supprime_bouton_retour(SDL_Renderer *renderer)
     SDL_Texture *texture=loadImage(renderer,"res/supprBouton.bmp");
     SDL_RenderCopy(renderer,texture,NULL,&framingImage);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 }
 
 
@@ -994,7 +1098,6 @@ void affiche_piocher(SDL_Renderer *renderer)
     SDL_Rect framingImage=createFraming(100,60,1155,595);
     SDL_RenderCopy(renderer,texture,NULL,&framingImage);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 }
 
 
@@ -1012,7 +1115,6 @@ void affiche_passer_son_tour(SDL_Renderer *renderer)
     SDL_Rect framingImage=createFraming(100,60,1155,595);
     SDL_RenderCopy(renderer,texture,NULL,&framingImage);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 }
 
 
@@ -1032,7 +1134,6 @@ void supprime_poser(SDL_Renderer *renderer)
     SDL_Rect framingImage=createFraming(100,60,1155,505);
     SDL_RenderCopy(renderer,texture,NULL,&framingImage);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 
 }
 
@@ -1052,7 +1153,6 @@ void supprime_piocher(SDL_Renderer *renderer)
     SDL_Rect framingImage=createFraming(100,60,1155,595);
     SDL_RenderCopy(renderer,texture,NULL,&framingImage);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 
 }
 
@@ -1087,7 +1187,6 @@ void affichage_fleches_plateau(SDL_Renderer* renderer)
     SDL_RenderCopy(renderer,fleche,NULL,&flechesheet);
 
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(fleche);
 
 }
 
@@ -1128,7 +1227,6 @@ void affichageJoueurCourant(SDL_Renderer* renderer,Partie *p)
         }
     }
 
-    SDL_DestroyTexture(fleche);
 }
 /**
 * \fn void afficheJoueurCourant_demo(SDL_Renderer *renderer, Partie *p)
@@ -1166,7 +1264,6 @@ void affichageJoueurCourant_demo(SDL_Renderer* renderer,Partie *p)
         }
     }
 
-    SDL_DestroyTexture(fleche);
 }
 
 /**
@@ -1187,7 +1284,6 @@ void affichage_selection_tuiles(SDL_Renderer * renderer,int j)
     SDL_Rect rect=createFraming(10,20,(180+j*100),880);
     SDL_RenderCopy(renderer,texture,NULL,&rect);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 }
 
 
@@ -1209,7 +1305,6 @@ void supprime_selection_tuiles(SDL_Renderer * renderer,int j)
     SDL_Rect rect=createFraming(10,20,(180+j*100),880);
     SDL_RenderCopy(renderer,texture,NULL,&rect);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 }
 
 
@@ -1231,7 +1326,6 @@ void affichage_selection_tuiles_finales(SDL_Renderer * renderer,int j)
     SDL_Rect rect=createFraming(10,20,(180+j*100),880);
     SDL_RenderCopy(renderer,texture,NULL,&rect);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture);
 }
 
 
@@ -1267,7 +1361,6 @@ void affichageFin(SDL_Renderer* renderer,Partie* p)
     texture_fin = loadImage(renderer,"res/fin_image.bmp");
     SDL_RenderCopy(renderer,texture_fin,NULL,NULL);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(texture_fin);
 
     /*!Affichage Joueur gagnant*/
 
@@ -1284,7 +1377,7 @@ void affichageFin(SDL_Renderer* renderer,Partie* p)
 
     sprintf(messageGagnant,"Le joueur %d est vainqueur !",id);
     scoresheet= createFraming(500,100,400,150);
-    writeThis(renderer,textureTexte,setPolice("fonts/Arial.ttf",30),messageGagnant,couleurRouge,&scoresheet);
+    writeThis(renderer,textureTexte,setPolice(UI_FONT_PATH,30),messageGagnant,couleurRouge,&scoresheet);
 
 
 
@@ -1295,7 +1388,7 @@ void affichageFin(SDL_Renderer* renderer,Partie* p)
         sprintf(messageScore,"Joueur %d :  %d",i+1,p->joueurs[i]->points);
         posy=300+(i*150);
         scoresheet= createFraming(500,100,200,posy);
-        writeThis(renderer,textureTexte,setPolice("fonts/Arial.ttf",30),messageScore,couleurNoire,&scoresheet);
+        writeThis(renderer,textureTexte,setPolice(UI_FONT_PATH,30),messageScore,couleurNoire,&scoresheet);
     }
 
     SDL_RenderPresent(renderer);
@@ -1335,12 +1428,11 @@ void affichageFinTour(SDL_Renderer * renderer, Partie *p){
 
     SDL_RenderCopy(renderer,textureFond,NULL,&fondRect);
     SDL_RenderPresent(renderer);
-    SDL_DestroyTexture(textureFond);
 
 
     sprintf(message,"Le tour de %s est fini !",getJoueurCourant(p)->nom);
     messageRect= createFraming(360,50,460,480);
-    writeThis(renderer,textureTexte,setPolice("fonts/Arial.ttf",20),message,couleurNoire,&messageRect);
+    writeThis(renderer,textureTexte,setPolice(UI_FONT_PATH,20),message,couleurNoire,&messageRect);
 
 
     SDL_RenderPresent(renderer);
@@ -1349,4 +1441,3 @@ void affichageFinTour(SDL_Renderer * renderer, Partie *p){
 
 
 }
-
